@@ -35,6 +35,8 @@ def init_db():
                 contenido TEXT NOT NULL,
                 fijada INTEGER DEFAULT 0,
                 archivada INTEGER DEFAULT 0,
+                eliminada INTEGER DEFAULT 0,
+                eliminada_en TEXT,
                 creada_en TEXT NOT NULL,
                 actualizada_en TEXT NOT NULL
             );
@@ -54,6 +56,11 @@ def init_db():
                 INSERT INTO notas_fts(rowid, contenido) VALUES (new.id, new.contenido);
             END;
         """)
+        columnas = {fila["name"] for fila in conn.execute("PRAGMA table_info(notas)").fetchall()}
+        if "eliminada" not in columnas:
+            conn.execute("ALTER TABLE notas ADD COLUMN eliminada INTEGER DEFAULT 0")
+        if "eliminada_en" not in columnas:
+            conn.execute("ALTER TABLE notas ADD COLUMN eliminada_en TEXT")
         conn.commit()
     finally:
         conn.close()
@@ -162,9 +169,21 @@ def health():
 
 
 @app.get("/api/notas")
-def listar_notas(q: str = "", tag: str = "", fecha: str = "", archivadas: bool = False):
-    base_condiciones = ["n.archivada = ?"]
-    base_params = [1 if archivadas else 0]
+def listar_notas(
+    q: str = "",
+    tag: str = "",
+    fecha: str = "",
+    archivadas: bool = False,
+    papelera: bool = False,
+):
+    if papelera:
+        base_condiciones = ["COALESCE(n.eliminada, 0) = 1"]
+        base_params = []
+        orden = "COALESCE(n.eliminada_en, n.actualizada_en) DESC"
+    else:
+        base_condiciones = ["COALESCE(n.eliminada, 0) = 0", "n.archivada = ?"]
+        base_params = [1 if archivadas else 0]
+        orden = "n.fijada DESC, n.creada_en DESC"
 
     if tag.strip():
         base_condiciones.append("(n.contenido LIKE ? OR n.contenido LIKE ?)")
@@ -189,7 +208,7 @@ def listar_notas(q: str = "", tag: str = "", fecha: str = "", archivadas: bool =
     sql = f"""
         SELECT n.* FROM notas n
         WHERE {' AND '.join(condiciones)}
-        ORDER BY n.fijada DESC, n.creada_en DESC
+        ORDER BY {orden}
     """
     conn = get_db()
     try:
@@ -205,7 +224,7 @@ def listar_notas(q: str = "", tag: str = "", fecha: str = "", archivadas: bool =
             sql_fallback = f"""
                 SELECT n.* FROM notas n
                 WHERE {' AND '.join(cond_fallback)}
-                ORDER BY n.fijada DESC, n.creada_en DESC
+                ORDER BY {orden}
             """
             filas = conn.execute(sql_fallback, params_fallback).fetchall()
     finally:
@@ -223,7 +242,9 @@ def listar_notas(q: str = "", tag: str = "", fecha: str = "", archivadas: bool =
 def obtener_resumen():
     conn = get_db()
     try:
-        filas = conn.execute("SELECT contenido, creada_en, archivada FROM notas").fetchall()
+        filas = conn.execute(
+            "SELECT contenido, creada_en, archivada, COALESCE(eliminada, 0) AS eliminada FROM notas"
+        ).fetchall()
     finally:
         conn.close()
 
@@ -231,12 +252,16 @@ def obtener_resumen():
     fechas = {}
     total_activas = 0
     total_archivadas = 0
+    total_papelera = 0
     total_tareas = 0
     total_codigo = 0
     total_enlaces = 0
     marcador_codigo = chr(96) * 3
 
     for f in filas:
+        if f["eliminada"]:
+            total_papelera += 1
+            continue
         if f["archivada"]:
             total_archivadas += 1
             continue
@@ -253,6 +278,7 @@ def obtener_resumen():
     return {
         "activas": total_activas,
         "archivadas": total_archivadas,
+        "papelera": total_papelera,
         "tareas": total_tareas,
         "codigo": total_codigo,
         "enlaces": total_enlaces,
@@ -266,10 +292,12 @@ def exportar_markdown(incluir_archivadas: bool = True):
     conn = get_db()
     try:
         if incluir_archivadas:
-            filas = conn.execute("SELECT * FROM notas ORDER BY id ASC").fetchall()
+            filas = conn.execute(
+                "SELECT * FROM notas WHERE COALESCE(eliminada, 0) = 0 ORDER BY id ASC"
+            ).fetchall()
         else:
             filas = conn.execute(
-                "SELECT * FROM notas WHERE archivada = 0 ORDER BY id ASC"
+                "SELECT * FROM notas WHERE COALESCE(eliminada, 0) = 0 AND archivada = 0 ORDER BY id ASC"
             ).fetchall()
     finally:
         conn.close()
@@ -305,7 +333,7 @@ def crear_nota(nota: NotaIn):
     conn = get_db()
     try:
         cur = conn.execute(
-            "INSERT INTO notas (contenido, fijada, archivada, creada_en, actualizada_en) VALUES (?, ?, 0, ?, ?)",
+            "INSERT INTO notas (contenido, fijada, archivada, eliminada, eliminada_en, creada_en, actualizada_en) VALUES (?, ?, 0, 0, NULL, ?, ?)",
             (nota.contenido, 1 if nota.fijada else 0, ahora, ahora),
         )
         conn.commit()
@@ -344,15 +372,59 @@ def actualizar_nota(nota_id: int, datos: NotaUpdate):
     return res
 
 
-@app.delete("/api/notas/{nota_id}")
-def eliminar_nota(nota_id: int):
+@app.post("/api/notas/{nota_id}/restaurar")
+def restaurar_nota(nota_id: int):
     conn = get_db()
     try:
-        conn.execute("DELETE FROM notas WHERE id = ?", (nota_id,))
+        actual = conn.execute("SELECT * FROM notas WHERE id = ?", (nota_id,)).fetchone()
+        if not actual:
+            raise HTTPException(status_code=404, detail="Nota no encontrada")
+        ahora = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        conn.execute(
+            "UPDATE notas SET eliminada = 0, eliminada_en = NULL, actualizada_en = ? WHERE id = ?",
+            (ahora, nota_id),
+        )
+        conn.commit()
+        fila = conn.execute("SELECT * FROM notas WHERE id = ?", (nota_id,)).fetchone()
+    finally:
+        conn.close()
+    res = dict(fila)
+    res["etiquetas"] = extraer_etiquetas(res["contenido"])
+    return res
+
+
+@app.delete("/api/notas/{nota_id}")
+def eliminar_nota(nota_id: int, definitiva: bool = False):
+    conn = get_db()
+    try:
+        actual = conn.execute("SELECT * FROM notas WHERE id = ?", (nota_id,)).fetchone()
+        if not actual:
+            raise HTTPException(status_code=404, detail="Nota no encontrada")
+        if definitiva:
+            conn.execute("DELETE FROM notas WHERE id = ?", (nota_id,))
+            conn.commit()
+            return {"eliminada": True, "definitiva": True}
+        ahora = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        conn.execute(
+            "UPDATE notas SET eliminada = 1, fijada = 0, eliminada_en = ?, actualizada_en = ? WHERE id = ?",
+            (ahora, ahora, nota_id),
+        )
         conn.commit()
     finally:
         conn.close()
-    return {"eliminada": True}
+    return {"eliminada": True, "definitiva": False}
+
+
+@app.delete("/api/papelera")
+def vaciar_papelera():
+    conn = get_db()
+    try:
+        cur = conn.execute("DELETE FROM notas WHERE COALESCE(eliminada, 0) = 1")
+        conn.commit()
+        borradas = cur.rowcount
+    finally:
+        conn.close()
+    return {"vaciada": True, "borradas": borradas}
 
 
 @app.get("/manifest.json")

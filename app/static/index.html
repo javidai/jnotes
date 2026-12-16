@@ -88,9 +88,9 @@
       </header>
 
       <!-- PESTAÑAS SUPERIORES MÓVILES -->
-      <nav class="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-slate-900/95 border border-slate-800 text-xs">
+      <nav class="grid grid-cols-5 gap-1 p-1 rounded-2xl bg-slate-900/95 border border-slate-800 text-[11px]">
         <button @click="cambiarVista('activas'); panelMovil = null"
-          :class="!filtroArchivadas && !filtroFecha && panelMovil !== 'calendario' && panelMovil !== 'filtros' ? 'bg-sky-500 text-slate-950 font-semibold shadow' : 'text-slate-400 hover:text-slate-200'"
+          :class="!filtroArchivadas && !filtroPapelera && !filtroFecha && panelMovil !== 'calendario' && panelMovil !== 'filtros' ? 'bg-sky-500 text-slate-950 font-semibold shadow' : 'text-slate-400 hover:text-slate-200'"
           class="py-2 rounded-xl transition truncate px-1">
           Notas ({{ resumen.activas }})
         </button>
@@ -99,6 +99,12 @@
           :class="filtroArchivadas ? 'bg-sky-500 text-slate-950 font-semibold shadow' : 'text-slate-400 hover:text-slate-200'"
           class="py-2 rounded-xl transition truncate px-1">
           Archivadas ({{ resumen.archivadas }})
+        </button>
+
+        <button @click="cambiarVista('papelera'); panelMovil = null"
+          :class="filtroPapelera ? 'bg-rose-500 text-slate-950 font-semibold shadow' : 'text-slate-400 hover:text-slate-200'"
+          class="py-2 rounded-xl transition truncate px-1">
+          Papelera ({{ resumen.papelera }})
         </button>
 
         <button @click="panelMovil = panelMovil === 'calendario' ? null : 'calendario'"
@@ -182,7 +188,7 @@
 
           <nav class="space-y-1">
             <button @click="cambiarVista('activas')"
-              :class="!filtroArchivadas && !filtroTag && !filtroFecha ? 'bg-slate-800/90 text-sky-400 border-slate-700/80' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/60 border-transparent'"
+              :class="!filtroArchivadas && !filtroPapelera && !filtroTag && !filtroFecha ? 'bg-slate-800/90 text-sky-400 border-slate-700/80' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/60 border-transparent'"
               class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl border text-sm font-medium transition">
               <span>Inicio</span>
               <span class="text-xs px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">{{ resumen.activas }}</span>
@@ -193,6 +199,13 @@
               class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl border text-sm font-medium transition">
               <span>Archivadas</span>
               <span class="text-xs px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">{{ resumen.archivadas }}</span>
+            </button>
+
+            <button @click="cambiarVista('papelera')"
+              :class="filtroPapelera ? 'bg-rose-950/70 text-rose-300 border-rose-800/70' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/60 border-transparent'"
+              class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl border text-sm font-medium transition">
+              <span>Papelera</span>
+              <span class="text-xs px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">{{ resumen.papelera }}</span>
             </button>
 
             <a href="/api/export" download
@@ -219,7 +232,7 @@
       <main class="lg:col-span-7 xl:col-span-7 min-w-0 space-y-4">
 
         <!-- COMPOSITOR DE NOTAS -->
-        <section id="compositor-notas" v-if="!filtroArchivadas" class="rounded-2xl bg-slate-900/85 border border-slate-800 shadow-xl shadow-black/30 p-3.5 sm:p-4 space-y-2.5">
+        <section id="compositor-notas" v-if="!filtroArchivadas && !filtroPapelera" class="rounded-2xl bg-slate-900/85 border border-slate-800 shadow-xl shadow-black/30 p-3.5 sm:p-4 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-1 text-xs">
               <button @click="modoEditor = 'escribir'" :class="modoEditor === 'escribir' ? 'bg-slate-800 text-sky-400' : 'text-slate-400 hover:text-slate-200'" class="px-2.5 py-1 rounded-lg font-medium transition">Escribir</button>
@@ -278,12 +291,20 @@
         </section>
 
         <!-- BARRA DE FILTROS ACTIVOS -->
-        <div v-if="filtroTag || filtroFecha || busqueda || filtroArchivadas" class="flex flex-wrap items-center gap-2 px-1 text-xs">
+        <div v-if="filtroTag || filtroFecha || busqueda || filtroArchivadas || filtroPapelera" class="flex flex-wrap items-center gap-2 px-1 text-xs">
           <span class="text-slate-400">Vista actual:</span>
           <span v-if="filtroArchivadas" class="bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 px-2.5 py-1 rounded-full flex items-center gap-1.5">
             Archivadas ({{ resumen.archivadas }})
             <button @click="cambiarVista('activas')" class="hover:text-white font-bold">×</button>
           </span>
+            <span v-if="filtroPapelera" class="bg-rose-500/15 text-rose-300 border border-rose-500/30 px-2.5 py-1 rounded-full flex items-center gap-1.5">
+              Papelera ({{ resumen.papelera }})
+              <button @click="cambiarVista('activas')" class="hover:text-white font-bold">×</button>
+            </span>
+            <button v-if="filtroPapelera && resumen.papelera > 0" @click="vaciarPapelera"
+              class="ml-auto px-2.5 py-1 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-rose-200 border border-rose-800/70 font-medium transition">
+              Vaciar papelera
+            </button>
           <span v-if="filtroTag" class="tag-pill px-2.5 py-1 rounded-full flex items-center gap-1.5">
             #{{ filtroTag }}
             <button @click="filtroTag = ''; cargarNotas()" class="hover:text-white font-bold">×</button>
@@ -312,18 +333,28 @@
               <span>{{ formatearFecha(nota.creada_en) }}</span>
             </div>
             <div class="flex flex-wrap items-center gap-1">
-              <button @click="alternarFijada(nota)" class="px-2 py-1 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-amber-300 transition">
-                {{ nota.fijada ? 'Desfijar' : 'Fijar' }}
-              </button>
-              <button @click="iniciarEdicion(nota)" class="px-2 py-1 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-sky-300 transition">
-                Editar
-              </button>
-              <button @click="alternarArchivo(nota)" class="px-2 py-1 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-indigo-300 transition">
-                {{ nota.archivada ? 'Restaurar' : 'Archivar' }}
-              </button>
-              <button @click="borrarNota(nota.id)" class="px-2 py-1 rounded-lg hover:bg-rose-950/70 text-slate-500 hover:text-rose-400 transition">
-                Borrar
-              </button>
+              <template v-if="!filtroPapelera">
+                <button @click="alternarFijada(nota)" class="px-2 py-1 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-amber-300 transition">
+                  {{ nota.fijada ? 'Desfijar' : 'Fijar' }}
+                </button>
+                <button @click="iniciarEdicion(nota)" class="px-2 py-1 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-sky-300 transition">
+                  Editar
+                </button>
+                <button @click="alternarArchivo(nota)" class="px-2 py-1 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-indigo-300 transition">
+                  {{ nota.archivada ? 'Restaurar' : 'Archivar' }}
+                </button>
+                <button @click="borrarNota(nota.id, false)" class="px-2 py-1 rounded-lg hover:bg-rose-950/70 text-slate-500 hover:text-rose-400 transition">
+                  Borrar
+                </button>
+              </template>
+              <template v-else>
+                <button @click="restaurarNota(nota.id)" class="px-2 py-1 rounded-lg hover:bg-slate-800 text-emerald-400 hover:text-emerald-300 transition">
+                  Restaurar
+                </button>
+                <button @click="borrarNota(nota.id, true)" class="px-2 py-1 rounded-lg hover:bg-rose-950/70 text-rose-400 hover:text-rose-300 transition">
+                  Borrar def.
+                </button>
+              </template>
             </div>
           </div>
 
@@ -458,6 +489,7 @@
           filtroTag: "",
           filtroFecha: "",
           filtroArchivadas: false,
+          filtroPapelera: false,
           editandoId: null,
           textoEdicion: "",
           mesVista: hoy.getMonth(),
@@ -603,7 +635,8 @@
             q: this.busqueda,
             tag: this.filtroTag,
             fecha: this.filtroFecha,
-            archivadas: this.filtroArchivadas
+            archivadas: this.filtroArchivadas,
+            papelera: this.filtroPapelera
           });
           const r = await fetch(`/api/notas?${params}`);
           this.notas = await r.json();
@@ -661,23 +694,39 @@
           });
           await this.cargarTodo();
         },
-        async borrarNota(id) {
-          if (!confirm("¿Eliminar esta nota definitivamente?")) return;
-          await fetch(`/api/notas/${id}`, { method: "DELETE" });
+        async borrarNota(id, definitiva = false) {
+          const msg = definitiva
+            ? "¿Eliminar esta nota definitivamente de la base de datos?"
+            : "¿Mover esta nota a la papelera?";
+          if (!confirm(msg)) return;
+          const qs = definitiva ? "?definitiva=true" : "";
+          await fetch(`/api/notas/${id}${qs}`, { method: "DELETE" });
+          await this.cargarTodo();
+        },
+        async restaurarNota(id) {
+          await fetch(`/api/notas/${id}/restaurar`, { method: "POST" });
+          await this.cargarTodo();
+        },
+        async vaciarPapelera() {
+          if (!confirm("¿Vaciar toda la papelera de forma definitiva?")) return;
+          await fetch("/api/papelera", { method: "DELETE" });
           await this.cargarTodo();
         },
         seleccionarTag(tag) {
           this.filtroArchivadas = false;
+            this.filtroPapelera = false;
           this.filtroTag = this.filtroTag === tag ? "" : tag;
           this.cargarNotas();
         },
         seleccionarFecha(iso) {
           this.filtroArchivadas = false;
+            this.filtroPapelera = false;
           this.filtroFecha = this.filtroFecha === iso ? "" : iso;
           this.cargarNotas();
         },
         cambiarVista(vista) {
           this.filtroArchivadas = vista === "archivadas";
+            this.filtroPapelera = vista === "papelera";
           this.filtroTag = "";
           this.filtroFecha = "";
           this.cargarNotas();
