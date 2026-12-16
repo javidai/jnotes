@@ -1,0 +1,26 @@
+services:
+  jnotes:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: villagarcia/jnotes:1.0
+    container_name: jnotes
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-5235}:8000"
+    volumes:
+      - ./data:/data
+    environment:
+      - TZ=${TZ:-Europe/Madrid}
+      - LANG=${LANG:-es_ES.UTF-8}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/api/health >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

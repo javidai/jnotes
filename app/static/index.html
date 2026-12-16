@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>JNotes · Villagarcía</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.4/dist/purify.min.js"></script>
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      background-color: #0b0e14;
+      color: #e2e8f0;
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+    }
+    .prose-nota { overflow-wrap: anywhere; }
+    .prose-nota h1 { font-size: clamp(1.25rem, 2.5vw, 1.65rem); font-weight: 800; letter-spacing: -0.02em; margin: 0.25rem 0 0.7rem; color: #f8fafc; }
+    .prose-nota h2 { font-size: clamp(1.08rem, 1.8vw, 1.25rem); font-weight: 700; margin: 1.15rem 0 0.55rem; color: #f1f5f9; border-bottom: 1px solid #1e293b; padding-bottom: 0.35rem; }
+    .prose-nota h3 { font-size: 0.98rem; font-weight: 600; margin: 0.9rem 0 0.35rem; color: #cbd5e1; }
+    .prose-nota p { margin: 0.45rem 0; line-height: 1.65; color: #cbd5e1; }
+    .prose-nota ul, .prose-nota ol { margin: 0.45rem 0 0.45rem 1.25rem; line-height: 1.65; }
+    .prose-nota ul { list-style-type: disc; }
+    .prose-nota ol { list-style-type: decimal; }
+    .prose-nota li.task-list-item { list-style: none; margin-left: -1.1rem; }
+    .prose-nota input[type="checkbox"] { accent-color: #38bdf8; cursor: pointer; margin-right: 0.4rem; transform: translateY(1px); }
+    .prose-nota blockquote {
+      border-left: 3px solid #38bdf8;
+      background: rgba(56, 189, 248, 0.08);
+      padding: 0.65rem 0.9rem;
+      border-radius: 0 0.6rem 0.6rem 0;
+      margin: 0.75rem 0;
+      color: #e0f2fe;
+    }
+    .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0.85rem 0; border-radius: 0.6rem; border: 1px solid #1e293b; }
+    .prose-nota table { width: 100%; min-width: 420px; border-collapse: collapse; font-size: 0.875rem; }
+    .prose-nota th { background: #161e2e; color: #94a3b8; text-align: left; font-weight: 600; padding: 0.6rem 0.75rem; border-bottom: 1px solid #1e293b; border-right: 1px solid #1e293b; }
+    .prose-nota td { padding: 0.6rem 0.75rem; border-bottom: 1px solid #1e293b; border-right: 1px solid #1e293b; color: #e2e8f0; }
+    .prose-nota th:last-child, .prose-nota td:last-child { border-right: 0; }
+    .prose-nota tr:last-child td { border-bottom: 0; }
+    .prose-nota tr:nth-child(even) td { background: rgba(15, 23, 42, 0.45); }
+    .prose-nota code { background: #1e293b; color: #7dd3fc; padding: 0.15rem 0.35rem; border-radius: 0.35rem; font-size: 0.85em; }
+    .prose-nota pre { background: #0f172a; border: 1px solid #1e293b; padding: 0.85rem; border-radius: 0.65rem; overflow-x: auto; margin: 0.75rem 0; }
+    .prose-nota pre code { background: transparent; padding: 0; color: #e2e8f0; }
+    .prose-nota a { color: #38bdf8; text-decoration: underline; }
+    .tag-pill { background: rgba(56, 189, 248, 0.12); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.25); }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 999px; }
+  </style>
+</head>
+<body class="min-h-screen antialiased pb-8 lg:pb-6">
+  <div id="app" class="w-full max-w-[1600px] mx-auto px-3 sm:px-5 xl:px-8 pt-3 sm:pt-5">
+
+    <!-- CABECERA Y PESTAÑAS SUPERIORES EN MÓVIL -->
+    <div class="lg:hidden space-y-2.5 mb-3">
+      <header class="flex items-center justify-between gap-2 px-1">
+        <div class="flex items-center gap-2 min-w-0">
+          <div class="w-8 h-8 shrink-0 rounded-xl bg-gradient-to-br from-sky-400 to-indigo-600 flex items-center justify-center font-bold text-slate-950 text-sm">J</div>
+          <div class="truncate">
+            <span class="font-bold text-slate-100 text-sm">JNotes</span>
+            <span class="text-xs text-slate-400 ml-1">· Villagarcía</span>
+          </div>
+        </div>
+        <button @click="panelMovil = panelMovil === 'buscar' ? null : 'buscar'"
+          :class="panelMovil === 'buscar' ? 'bg-sky-500 text-slate-950' : 'bg-slate-900 text-slate-200 border border-slate-800'"
+          class="px-3 py-1.5 rounded-xl text-xs font-medium transition shrink-0">
+          Buscar
+        </button>
+      </header>
+
+      <!-- PESTAÑAS SUPERIORES MÓVILES -->
+      <nav class="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-slate-900/95 border border-slate-800 text-xs">
+        <button @click="cambiarVista('activas'); panelMovil = null"
+          :class="!filtroArchivadas && !filtroFecha && panelMovil !== 'calendario' && panelMovil !== 'filtros' ? 'bg-sky-500 text-slate-950 font-semibold shadow' : 'text-slate-400 hover:text-slate-200'"
+          class="py-2 rounded-xl transition truncate px-1">
+          Notas ({{ resumen.activas }})
+        </button>
+
+        <button @click="cambiarVista('archivadas'); panelMovil = null"
+          :class="filtroArchivadas ? 'bg-sky-500 text-slate-950 font-semibold shadow' : 'text-slate-400 hover:text-slate-200'"
+          class="py-2 rounded-xl transition truncate px-1">
+          Archivadas ({{ resumen.archivadas }})
+        </button>
+
+        <button @click="panelMovil = panelMovil === 'calendario' ? null : 'calendario'"
+          :class="panelMovil === 'calendario' || filtroFecha ? 'bg-sky-500 text-slate-950 font-semibold shadow' : 'text-slate-400 hover:text-slate-200'"
+          class="py-2 rounded-xl transition truncate px-1">
+          {{ filtroFecha ? filtroFecha.slice(5) : 'Calendario' }}
+        </button>
+
+        <button @click="panelMovil = panelMovil === 'filtros' ? null : 'filtros'"
+          :class="panelMovil === 'filtros' || filtroTag ? 'bg-sky-500 text-slate-950 font-semibold shadow' : 'text-slate-400 hover:text-slate-200'"
+          class="py-2 rounded-xl transition truncate px-1">
+          Etiquetas
+        </button>
+      </nav>
+    </div>
+
+    <!-- BUSCADOR DESPLEGABLE EN MÓVIL -->
+    <div v-if="panelMovil === 'buscar'" class="lg:hidden mb-3 rounded-2xl bg-slate-900 border border-slate-800 p-3">
+      <input v-model="busqueda" @input="buscarConRetraso" type="search"
+        placeholder="Buscar en notas (FTS5)..."
+        class="w-full bg-slate-950 border border-slate-800 focus:border-sky-500/60 focus:outline-none rounded-xl px-3.5 py-2 text-sm text-slate-100 placeholder-slate-500" />
+    </div>
+
+    <!-- CALENDARIO DESPLEGABLE EN MÓVIL -->
+    <div v-if="panelMovil === 'calendario'" class="lg:hidden mb-4 rounded-2xl bg-slate-900/95 border border-slate-800 p-3.5 space-y-2.5">
+      <div class="flex items-center justify-between text-xs font-semibold text-slate-200">
+        <span class="capitalize">{{ nombreMesActual }}</span>
+        <div class="flex items-center gap-1.5">
+          <button v-if="filtroFecha" @click="filtroFecha = ''; cargarNotas(); panelMovil = null" class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300">Ver todo</button>
+          <button @click="cambiarMes(-1)" class="px-2 py-0.5 rounded bg-slate-800 text-slate-300">‹</button>
+          <button @click="cambiarMes(1)" class="px-2 py-0.5 rounded bg-slate-800 text-slate-300">›</button>
+        </div>
+      </div>
+      <div class="grid grid-cols-7 text-center text-[10px] text-slate-500 font-medium">
+        <span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span>
+      </div>
+      <div class="grid grid-cols-7 gap-1 text-center text-xs">
+        <div v-for="(celda, idx) in diasCalendario" :key="idx">
+          <button v-if="celda" @click="seleccionarFecha(celda.iso); panelMovil = null"
+            :class="[
+              filtroFecha === celda.iso ? 'bg-sky-500 text-slate-950 font-bold' :
+              celda.tieneNotas ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40 font-semibold' :
+              'text-slate-400 hover:bg-slate-800'
+            ]"
+            class="w-8 h-8 rounded-lg transition mx-auto flex items-center justify-center">
+            {{ celda.dia }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- CAJÓN DESPLEGABLE DE ETIQUETAS EN MÓVIL -->
+    <div v-if="panelMovil === 'filtros'" class="lg:hidden mb-4 space-y-2 rounded-2xl bg-slate-900/95 border border-slate-800 p-3.5">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-semibold text-slate-300">Etiquetas</span>
+        <button v-if="filtroTag" @click="filtroTag = ''; cargarNotas(); panelMovil = null" class="text-xs text-sky-400">Limpiar</button>
+      </div>
+      <div class="flex flex-wrap gap-1.5">
+        <button v-for="(total, tag) in resumen.etiquetas" :key="tag"
+          @click="seleccionarTag(tag); panelMovil = null"
+          :class="filtroTag === tag ? 'bg-sky-500 text-slate-950 font-semibold' : 'tag-pill'"
+          class="text-xs px-2.5 py-1 rounded-full transition">
+          #{{ tag }} ({{ total }})
+        </button>
+      </div>
+    </div>
+
+    <!-- REJILLA PRINCIPAL -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 xl:gap-6 items-start">
+
+      <!-- COLUMNA IZQUIERDA -->
+      <aside class="hidden lg:flex lg:col-span-2 flex-col justify-between sticky top-5 min-h-[calc(100vh-2.5rem)]">
+        <div class="space-y-4">
+          <div class="flex items-center gap-2.5 px-2">
+            <div class="w-9 h-9 shrink-0 rounded-xl bg-gradient-to-br from-sky-400 to-indigo-600 flex items-center justify-center font-bold text-slate-950 shadow-lg shadow-sky-500/20">J</div>
+            <div class="min-w-0">
+              <div class="font-bold text-slate-100 leading-tight truncate">JNotes</div>
+              <div class="text-[11px] text-slate-400 truncate">Villagarcía</div>
+            </div>
+          </div>
+
+          <nav class="space-y-1">
+            <button @click="cambiarVista('activas')"
+              :class="!filtroArchivadas && !filtroTag && !filtroFecha ? 'bg-slate-800/90 text-sky-400 border-slate-700/80' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/60 border-transparent'"
+              class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl border text-sm font-medium transition">
+              <span>Inicio</span>
+              <span class="text-xs px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">{{ resumen.activas }}</span>
+            </button>
+
+            <button @click="cambiarVista('archivadas')"
+              :class="filtroArchivadas ? 'bg-slate-800/90 text-sky-400 border-slate-700/80' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900/60 border-transparent'"
+              class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl border text-sm font-medium transition">
+              <span>Archivadas</span>
+              <span class="text-xs px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">{{ resumen.archivadas }}</span>
+            </button>
+          </nav>
+
+          <div class="p-3 rounded-xl bg-slate-900/70 border border-slate-800/80 space-y-2 text-xs text-slate-400">
+            <div class="font-semibold text-slate-300">Atajos</div>
+            <div class="flex justify-between gap-2"><span>Guardar</span><kbd class="px-1.5 py-0.5 bg-slate-800 rounded text-slate-200 shrink-0">Ctrl+Enter</kbd></div>
+            <div class="flex justify-between gap-2"><span>Etiqueta</span><kbd class="px-1.5 py-0.5 bg-slate-800 rounded text-slate-200 shrink-0">#TEMA/SUB</kbd></div>
+          </div>
+        </div>
+
+        <div class="text-[11px] text-slate-500 px-2 pt-4">
+          SQLite FTS5 · ARM64 Nativo
+        </div>
+      </aside>
+
+      <!-- COLUMNA CENTRAL -->
+      <main class="lg:col-span-7 xl:col-span-7 min-w-0 space-y-4">
+
+        <!-- COMPOSITOR DE NOTAS -->
+        <section id="compositor-notas" v-if="!filtroArchivadas" class="rounded-2xl bg-slate-900/85 border border-slate-800 shadow-xl shadow-black/30 p-3.5 sm:p-4 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-1 text-xs">
+              <button @click="modoEditor = 'escribir'" :class="modoEditor === 'escribir' ? 'bg-slate-800 text-sky-400' : 'text-slate-400 hover:text-slate-200'" class="px-2.5 py-1 rounded-lg font-medium transition">Escribir</button>
+              <button @click="modoEditor = 'dividido'" :class="modoEditor === 'dividido' ? 'bg-slate-800 text-sky-400' : 'text-slate-400 hover:text-slate-200'" class="hidden sm:inline-block px-2.5 py-1 rounded-lg font-medium transition">Dividido</button>
+              <button @click="modoEditor = 'previa'" :class="modoEditor === 'previa' ? 'bg-slate-800 text-sky-400' : 'text-slate-400 hover:text-slate-200'" class="px-2.5 py-1 rounded-lg font-medium transition">Vista previa</button>
+            </div>
+            <div class="flex flex-wrap items-center gap-1 text-xs text-slate-400">
+              <button @click="insertarPlantilla('tabla')" class="px-2 py-1 rounded-lg hover:bg-slate-800 hover:text-slate-200 transition">+ Tabla</button>
+              <button @click="insertarPlantilla('aviso')" class="px-2 py-1 rounded-lg hover:bg-slate-800 hover:text-slate-200 transition">+ Aviso</button>
+              <button @click="insertarPlantilla('tarea')" class="px-2 py-1 rounded-lg hover:bg-slate-800 hover:text-slate-200 transition">+ Tarea</button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1 px-1.5 py-1 rounded-xl bg-slate-950/70 border border-slate-800/80 text-xs">
+            <button @click="aplicarFormato('negrita')" title="Negrita"
+              class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-100 font-bold border border-slate-800 transition">B</button>
+            <span class="text-slate-700 px-0.5">|</span>
+            <button @click="aplicarFormato('grande')" title="Título grande (H1)"
+              class="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-200 font-semibold border border-slate-800 transition">H1</button>
+            <button @click="aplicarFormato('mediano')" title="Subtítulo (H2)"
+              class="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-200 font-semibold border border-slate-800 transition">H2</button>
+            <button @click="aplicarFormato('texto-grande')" title="Letra grande"
+              class="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 transition">A+</button>
+            <button @click="aplicarFormato('texto-pequeno')" title="Letra pequeña"
+              class="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-400 border border-slate-800 transition">A-</button>
+            <span class="text-slate-700 px-0.5">|</span>
+            <button @click="aplicarFormato('centrar')" title="Centrar texto"
+              class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-sky-300 font-medium border border-slate-800 transition">Centrar</button>
+          </div>
+
+          <div :class="modoEditor === 'dividido' ? 'grid grid-cols-1 md:grid-cols-2 gap-3' : ''">
+            <textarea v-if="modoEditor !== 'previa'"
+              ref="textareaNueva"
+              v-model="nuevaNota"
+              @keydown.ctrl.enter.prevent="guardarNuevaNota"
+              rows="4"
+              placeholder="Escribe una nota en Markdown, tablas, checklists o etiquetas como #ESPERA/PROTOCOLO..."
+              class="w-full bg-slate-950/70 border border-slate-800 focus:border-sky-500/60 focus:outline-none rounded-xl p-3 text-sm text-slate-100 placeholder-slate-500 resize-y leading-relaxed"></textarea>
+
+            <div v-if="modoEditor !== 'escribir'"
+              class="bg-slate-950/50 border border-slate-800/80 rounded-xl p-3 prose-nota text-sm overflow-auto min-h-[110px]"
+              v-html="renderizarMarkdown(nuevaNota || '*Vista previa en tiempo real...*')"></div>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 pt-1">
+            <label class="flex items-center gap-2 text-xs text-slate-400 cursor-pointer select-none">
+              <input type="checkbox" v-model="nuevaFijada" class="rounded bg-slate-800 border-slate-700 text-sky-500 focus:ring-0" />
+              <span>Fijar arriba</span>
+            </label>
+            <button @click="guardarNuevaNota"
+              :disabled="!nuevaNota.trim() || guardando"
+              class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-40 text-slate-950 font-semibold text-sm transition shadow-lg shadow-sky-500/20">
+              {{ guardando ? 'Guardando...' : 'Publicar nota' }}
+            </button>
+          </div>
+        </section>
+
+        <!-- BARRA DE FILTROS ACTIVOS -->
+        <div v-if="filtroTag || filtroFecha || busqueda || filtroArchivadas" class="flex flex-wrap items-center gap-2 px-1 text-xs">
+          <span class="text-slate-400">Vista actual:</span>
+          <span v-if="filtroArchivadas" class="bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 px-2.5 py-1 rounded-full flex items-center gap-1.5">
+            Archivadas ({{ resumen.archivadas }})
+            <button @click="cambiarVista('activas')" class="hover:text-white font-bold">×</button>
+          </span>
+          <span v-if="filtroTag" class="tag-pill px-2.5 py-1 rounded-full flex items-center gap-1.5">
+            #{{ filtroTag }}
+            <button @click="filtroTag = ''; cargarNotas()" class="hover:text-white font-bold">×</button>
+          </span>
+          <span v-if="filtroFecha" class="bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 px-2.5 py-1 rounded-full flex items-center gap-1.5">
+            Fecha: {{ filtroFecha }}
+            <button @click="filtroFecha = ''; cargarNotas()" class="hover:text-white font-bold">×</button>
+          </span>
+          <span v-if="busqueda" class="bg-amber-500/15 text-amber-300 border border-amber-500/30 px-2.5 py-1 rounded-full flex items-center gap-1.5">
+            Búsqueda: "{{ busqueda }}"
+            <button @click="busqueda = ''; cargarNotas()" class="hover:text-white font-bold">×</button>
+          </span>
+        </div>
+
+        <!-- LISTADO DE NOTAS -->
+        <div v-if="notas.length === 0" class="rounded-2xl bg-slate-900/50 border border-slate-800/80 p-10 text-center text-slate-400 text-sm">
+          No hay notas que coincidan con el filtro actual.
+        </div>
+
+        <article v-for="nota in notas" :key="nota.id"
+          class="rounded-2xl bg-slate-900/80 border border-slate-800/90 hover:border-slate-700/90 transition p-4 sm:p-5 shadow-lg shadow-black/20 space-y-3">
+
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+            <div class="flex items-center gap-2">
+              <span v-if="nota.fijada" class="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/30 font-medium">Fijada</span>
+              <span>{{ formatearFecha(nota.creada_en) }}</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1">
+              <button @click="alternarFijada(nota)" class="px-2 py-1 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-amber-300 transition">
+                {{ nota.fijada ? 'Desfijar' : 'Fijar' }}
+              </button>
+              <button @click="iniciarEdicion(nota)" class="px-2 py-1 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-sky-300 transition">
+                Editar
+              </button>
+              <button @click="alternarArchivo(nota)" class="px-2 py-1 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-indigo-300 transition">
+                {{ nota.archivada ? 'Restaurar' : 'Archivar' }}
+              </button>
+              <button @click="borrarNota(nota.id)" class="px-2 py-1 rounded-lg hover:bg-rose-950/70 text-slate-500 hover:text-rose-400 transition">
+                Borrar
+              </button>
+            </div>
+          </div>
+
+          <div v-if="editandoId === nota.id" class="space-y-2.5">
+            <div class="flex flex-wrap items-center gap-1 px-1.5 py-1 rounded-xl bg-slate-950/80 border border-slate-800 text-xs">
+              <button @click="aplicarFormatoEdicion('negrita')" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-100 font-bold border border-slate-800">B</button>
+              <button @click="aplicarFormatoEdicion('grande')" class="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-200 font-semibold border border-slate-800">H1</button>
+              <button @click="aplicarFormatoEdicion('mediano')" class="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-200 font-semibold border border-slate-800">H2</button>
+              <button @click="aplicarFormatoEdicion('texto-grande')" class="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800">A+</button>
+              <button @click="aplicarFormatoEdicion('texto-pequeno')" class="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-400 border border-slate-800">A-</button>
+              <button @click="aplicarFormatoEdicion('centrar')" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-sky-300 font-medium border border-slate-800">Centrar</button>
+            </div>
+            <textarea ref="textareaEdicion" v-model="textoEdicion" rows="8"
+              @keydown.ctrl.enter.prevent="guardarEdicion(nota.id)"
+              class="w-full bg-slate-950 border border-sky-500/50 rounded-xl p-3 text-sm text-slate-100 focus:outline-none font-mono"></textarea>
+            <div class="flex justify-end gap-2 text-xs">
+              <button @click="editandoId = null" class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700">Cancelar</button>
+              <button @click="guardarEdicion(nota.id)" class="px-3.5 py-1.5 rounded-lg bg-sky-500 text-slate-950 font-semibold hover:bg-sky-400">Guardar cambios</button>
+            </div>
+          </div>
+
+          <div v-else class="prose-nota text-sm sm:text-[15px]"
+            @click="gestionarClickEnNota($event, nota)"
+            v-html="renderizarMarkdown(nota.contenido)"></div>
+
+          <div v-if="nota.etiquetas && nota.etiquetas.length" class="flex flex-wrap gap-1.5 pt-2 border-t border-slate-800/70">
+            <button v-for="t in nota.etiquetas" :key="t" @click="seleccionarTag(t)"
+              class="tag-pill text-xs px-2.5 py-0.5 rounded-full hover:brightness-125 transition">
+              #{{ t }}
+            </button>
+          </div>
+        </article>
+      </main>
+
+      <!-- COLUMNA DERECHA -->
+      <aside class="hidden lg:block lg:col-span-3 space-y-4 sticky top-5 max-h-[calc(100vh-2.5rem)] overflow-y-auto">
+
+        <div class="rounded-2xl bg-slate-900/80 border border-slate-800 p-3">
+          <input v-model="busqueda" @input="buscarConRetraso" type="search"
+            placeholder="Buscar en notas (FTS5)..."
+            class="w-full bg-slate-950/80 border border-slate-800 focus:border-sky-500/60 focus:outline-none rounded-xl px-3.5 py-2 text-sm text-slate-100 placeholder-slate-500" />
+        </div>
+
+        <div class="rounded-2xl bg-slate-900/80 border border-slate-800 p-4 space-y-3">
+          <div class="flex items-center justify-between text-sm font-semibold text-slate-200">
+            <span class="capitalize">{{ nombreMesActual }}</span>
+            <div class="flex gap-1">
+              <button @click="cambiarMes(-1)" class="px-2 py-0.5 rounded hover:bg-slate-800 text-slate-400">‹</button>
+              <button @click="cambiarMes(1)" class="px-2 py-0.5 rounded hover:bg-slate-800 text-slate-400">›</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-7 text-center text-[11px] text-slate-500 font-medium">
+            <span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span>
+          </div>
+          <div class="grid grid-cols-7 gap-1 text-center text-xs">
+            <div v-for="(celda, idx) in diasCalendario" :key="idx">
+              <button v-if="celda" @click="seleccionarFecha(celda.iso)"
+                :class="[
+                  filtroFecha === celda.iso ? 'bg-sky-500 text-slate-950 font-bold' :
+                  celda.tieneNotas ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40 font-semibold' :
+                  'text-slate-400 hover:bg-slate-800'
+                ]"
+                class="w-8 h-8 rounded-lg transition mx-auto flex items-center justify-center">
+                {{ celda.dia }}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-2.5">
+            <div class="text-base font-bold text-slate-100">{{ resumen.enlaces }}</div>
+            <div class="text-[11px] text-slate-400">Enlaces</div>
+          </div>
+          <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-2.5">
+            <div class="text-base font-bold text-slate-100">{{ resumen.tareas }}</div>
+            <div class="text-[11px] text-slate-400">Tareas</div>
+          </div>
+          <div class="rounded-xl bg-slate-900/80 border border-slate-800 p-2.5">
+            <div class="text-base font-bold text-slate-100">{{ resumen.codigo }}</div>
+            <div class="text-[11px] text-slate-400">Código</div>
+          </div>
+        </div>
+
+        <div class="rounded-2xl bg-slate-900/80 border border-slate-800 p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-semibold text-slate-200">Etiquetas</span>
+            <button v-if="filtroTag" @click="filtroTag = ''; cargarNotas()" class="text-xs text-sky-400 hover:underline">Limpiar</button>
+          </div>
+          <div v-if="arbolEtiquetas.length === 0" class="text-xs text-slate-500">
+            Usa #ETIQUETA o #GRUPO/SUBGRUPO en tus notas.
+          </div>
+          <div class="space-y-1">
+            <div v-for="grupo in arbolEtiquetas" :key="grupo.raiz" class="space-y-0.5">
+              <button @click="seleccionarTag(grupo.fullTag || grupo.raiz)"
+                :class="filtroTag === (grupo.fullTag || grupo.raiz) ? 'bg-sky-500/20 text-sky-300 border-sky-500/40' : 'hover:bg-slate-800/80 text-slate-300 border-transparent'"
+                class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg border text-xs transition text-left font-medium">
+                <span class="truncate">#{{ grupo.raiz }}</span>
+                <span class="text-slate-500 ml-2">{{ grupo.total }}</span>
+              </button>
+              <div v-if="grupo.hijos.length" class="pl-3 border-l border-slate-800 ml-2 space-y-0.5">
+                <button v-for="hijo in grupo.hijos" :key="hijo.fullTag"
+                  @click="seleccionarTag(hijo.fullTag)"
+                  :class="filtroTag === hijo.fullTag ? 'bg-sky-500/20 text-sky-300 border-sky-500/40' : 'hover:bg-slate-800/80 text-slate-400 hover:text-slate-200 border-transparent'"
+                  class="w-full flex items-center justify-between px-2 py-1 rounded-lg border text-xs transition text-left">
+                  <span class="truncate">{{ hijo.etiqueta }}</span>
+                  <span class="text-slate-500 ml-2">{{ hijo.total }}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    const { createApp } = Vue;
+    createApp({
+      data() {
+        const hoy = new Date();
+        return {
+          notas: [],
+          resumen: { activas: 0, archivadas: 0, tareas: 0, codigo: 0, enlaces: 0, etiquetas: {}, fechas: {} },
+          nuevaNota: "",
+          nuevaFijada: false,
+          modoEditor: "escribir",
+          panelMovil: null,
+          guardando: false,
+          busqueda: "",
+          temporizadorBusqueda: null,
+          filtroTag: "",
+          filtroFecha: "",
+          filtroArchivadas: false,
+          editandoId: null,
+          textoEdicion: "",
+          mesVista: hoy.getMonth(),
+          anioVista: hoy.getFullYear()
+        };
+      },
+      computed: {
+        nombreMesActual() {
+          return new Date(this.anioVista, this.mesVista, 1).toLocaleDateString("es-ES", { month: "long", year: "numeric" });
+        },
+        diasCalendario() {
+          const primerDia = new Date(this.anioVista, this.mesVista, 1);
+          const ultimoDia = new Date(this.anioVista, this.mesVista + 1, 0).getDate();
+          let inicioSemana = primerDia.getDay() - 1;
+          if (inicioSemana < 0) inicioSemana = 6;
+          const celdas = Array(inicioSemana).fill(null);
+          for (let d = 1; d <= ultimoDia; d++) {
+            const mm = String(this.mesVista + 1).padStart(2, "0");
+            const dd = String(d).padStart(2, "0");
+            const iso = `${this.anioVista}-${mm}-${dd}`;
+            celdas.push({ dia: d, iso, tieneNotas: Boolean(this.resumen.fechas[iso]) });
+          }
+          return celdas;
+        },
+        arbolEtiquetas() {
+          const grupos = {};
+          for (const [fullTag, total] of Object.entries(this.resumen.etiquetas || {})) {
+            const partes = fullTag.split("/");
+            const raiz = partes[0];
+            if (!grupos[raiz]) {
+              grupos[raiz] = { raiz, fullTag: partes.length === 1 ? fullTag : null, total: 0, hijos: [] };
+            }
+            if (partes.length === 1) {
+              grupos[raiz].total += total;
+              grupos[raiz].fullTag = fullTag;
+            } else {
+              grupos[raiz].total += total;
+              grupos[raiz].hijos.push({ fullTag, etiqueta: partes.slice(1).join("/"), total });
+            }
+          }
+          return Object.values(grupos);
+        }
+      },
+      methods: {
+        transformarTextoConFormato(actual, inicio, fin, tipo) {
+          const sel = actual.slice(inicio, fin);
+          let reemplazo = "";
+          if (tipo === "negrita") {
+            reemplazo = `**${sel || "texto en negrita"}**`;
+          } else if (tipo === "grande") {
+            reemplazo = `# ${sel || "Título grande"}`;
+          } else if (tipo === "mediano") {
+            reemplazo = `## ${sel || "Subtítulo"}`;
+          } else if (tipo === "texto-grande") {
+            reemplazo = `<span class="text-lg">${sel || "Texto grande"}</span>`;
+          } else if (tipo === "texto-pequeno") {
+            reemplazo = `<span class="text-xs text-slate-400">${sel || "Texto pequeño"}</span>`;
+          } else if (tipo === "centrar") {
+            reemplazo = `<div class="text-center">${sel || "Texto centrado"}</div>`;
+          }
+          return actual.slice(0, inicio) + reemplazo + actual.slice(fin);
+        },
+        aplicarFormato(tipo) {
+          if (this.modoEditor === "previa") this.modoEditor = "escribir";
+          this.$nextTick(() => {
+            const el = this.$refs.textareaNueva;
+            if (!el) {
+              this.nuevaNota = this.transformarTextoConFormato(this.nuevaNota, 0, 0, tipo);
+              return;
+            }
+            const start = el.selectionStart ?? this.nuevaNota.length;
+            const end = el.selectionEnd ?? this.nuevaNota.length;
+            this.nuevaNota = this.transformarTextoConFormato(this.nuevaNota, start, end, tipo);
+            this.$nextTick(() => el.focus());
+          });
+        },
+        aplicarFormatoEdicion(tipo) {
+          const arr = this.$refs.textareaEdicion;
+          const el = Array.isArray(arr) ? arr[0] : arr;
+          if (!el) {
+            this.textoEdicion = this.transformarTextoConFormato(this.textoEdicion, 0, 0, tipo);
+            return;
+          }
+          const start = el.selectionStart ?? this.textoEdicion.length;
+          const end = el.selectionEnd ?? this.textoEdicion.length;
+          this.textoEdicion = this.transformarTextoConFormato(this.textoEdicion, start, end, tipo);
+          this.$nextTick(() => el.focus());
+        },
+        renderizarMarkdown(texto) {
+          marked.setOptions({ breaks: true, gfm: true });
+          const html = marked.parse(texto || "");
+          const limpio = DOMPurify.sanitize(html, { ADD_ATTR: ["type", "checked", "disabled", "class"] });
+          const conTablas = limpio.replace(/<table>/g, '<div class="table-wrap"><table>').replace(/<\/table>/g, '</table></div>');
+          return conTablas.replace(/<input([^>]*type="checkbox"[^>]*)disabled([^>]*)>/gi, '<input$1$2>');
+        },
+        async gestionarClickEnNota(event, nota) {
+          const cb = event.target && event.target.closest('input[type="checkbox"]');
+          if (!cb) return;
+          event.preventDefault();
+          const checkboxes = Array.from(event.currentTarget.querySelectorAll('input[type="checkbox"]'));
+          const indice = checkboxes.indexOf(cb);
+          if (indice === -1) return;
+          const lineas = nota.contenido.split("\n");
+          let contador = 0;
+          for (let i = 0; i < lineas.length; i++) {
+            const m = lineas[i].match(/^(\s*[-*]\s+)\[([ xX])\](.*)$/);
+            if (m) {
+              if (contador === indice) {
+                const marcado = m[2].toLowerCase() === "x";
+                lineas[i] = `${m[1]}[${marcado ? " " : "x"}]${m[3]}`;
+                const nuevoContenido = lineas.join("\n");
+                nota.contenido = nuevoContenido;
+                await fetch(`/api/notas/${nota.id}`, {
+                  method: "PATCH",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ contenido: nuevoContenido })
+                });
+                await this.cargarResumen();
+                return;
+              }
+              contador++;
+            }
+          }
+        },
+        formatearFecha(fechaStr) {
+          const d = new Date(fechaStr.replace(" ", "T"));
+          return d.toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+        },
+        insertarPlantilla(tipo) {
+          if (tipo === "tabla") {
+            this.nuevaNota += `\n| SITUACIÓN | ACCIÓN REQUERIDA | UBICACIÓN |\n| :--- | :--- | :--- |\n| Ejemplo | Detalle | Sala |\n`;
+          } else if (tipo === "aviso") {
+            this.nuevaNota += `\n> **Tip de inicio:** Escribe aquí una nota destacada.\n`;
+          } else if (tipo === "tarea") {
+            this.nuevaNota += `\n- [ ] Elemento pendiente\n`;
+          }
+        },
+        async cargarTodo() {
+          await Promise.all([this.cargarNotas(), this.cargarResumen()]);
+        },
+        async cargarNotas() {
+          const params = new URLSearchParams({
+            q: this.busqueda,
+            tag: this.filtroTag,
+            fecha: this.filtroFecha,
+            archivadas: this.filtroArchivadas
+          });
+          const r = await fetch(`/api/notas?${params}`);
+          this.notas = await r.json();
+        },
+        async cargarResumen() {
+          const r = await fetch("/api/resumen");
+          this.resumen = await r.json();
+        },
+        buscarConRetraso() {
+          clearTimeout(this.temporizadorBusqueda);
+          this.temporizadorBusqueda = setTimeout(() => this.cargarNotas(), 220);
+        },
+        async guardarNuevaNota() {
+          if (!this.nuevaNota.trim()) return;
+          this.guardando = true;
+          try {
+            await fetch("/api/notas", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ contenido: this.nuevaNota, fijada: this.nuevaFijada })
+            });
+            this.nuevaNota = "";
+            this.nuevaFijada = false;
+            await this.cargarTodo();
+          } finally {
+            this.guardando = false;
+          }
+        },
+        iniciarEdicion(nota) {
+          this.editandoId = nota.id;
+          this.textoEdicion = nota.contenido;
+        },
+        async guardarEdicion(id) {
+          await fetch(`/api/notas/${id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ contenido: this.textoEdicion })
+          });
+          this.editandoId = null;
+          await this.cargarTodo();
+        },
+        async alternarFijada(nota) {
+          await fetch(`/api/notas/${nota.id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ fijada: !nota.fijada })
+          });
+          await this.cargarTodo();
+        },
+        async alternarArchivo(nota) {
+          await fetch(`/api/notas/${nota.id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ archivada: !nota.archivada })
+          });
+          await this.cargarTodo();
+        },
+        async borrarNota(id) {
+          if (!confirm("¿Eliminar esta nota definitivamente?")) return;
+          await fetch(`/api/notas/${id}`, { method: "DELETE" });
+          await this.cargarTodo();
+        },
+        seleccionarTag(tag) {
+          this.filtroArchivadas = false;
+          this.filtroTag = this.filtroTag === tag ? "" : tag;
+          this.cargarNotas();
+        },
+        seleccionarFecha(iso) {
+          this.filtroArchivadas = false;
+          this.filtroFecha = this.filtroFecha === iso ? "" : iso;
+          this.cargarNotas();
+        },
+        cambiarVista(vista) {
+          this.filtroArchivadas = vista === "archivadas";
+          this.filtroTag = "";
+          this.filtroFecha = "";
+          this.cargarNotas();
+        },
+        cambiarMes(delta) {
+          this.mesVista += delta;
+          if (this.mesVista < 0) { this.mesVista = 11; this.anioVista--; }
+          if (this.mesVista > 11) { this.mesVista = 0; this.anioVista++; }
+        }
+      },
+      mounted() {
+        this.cargarTodo();
+      }
+    }).mount("#app");
+  </script>
+</body>
+</html>
