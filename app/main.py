@@ -355,6 +355,26 @@ def eliminar_nota(nota_id: int):
     return {"eliminada": True}
 
 
+@app.get("/manifest.json")
+def manifest():
+    return FileResponse(
+        "/app/static/manifest.json",
+        media_type="application/manifest+json",
+    )
+
+
+@app.get("/sw.js")
+def service_worker():
+    return FileResponse(
+        "/app/static/sw.js",
+        media_type="application/javascript",
+        headers={
+            "Cache-Control": "no-cache",
+            "Service-Worker-Allowed": "/",
+        },
+    )
+
+
 app.mount("/static", StaticFiles(directory="/app/static"), name="static")
 
 
