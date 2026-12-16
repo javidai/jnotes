@@ -63,11 +63,18 @@
             <span class="text-xs text-slate-400 ml-1">· Villagarcía</span>
           </div>
         </div>
-        <button @click="panelMovil = panelMovil === 'buscar' ? null : 'buscar'"
-          :class="panelMovil === 'buscar' ? 'bg-sky-500 text-slate-950' : 'bg-slate-900 text-slate-200 border border-slate-800'"
-          class="px-3 py-1.5 rounded-xl text-xs font-medium transition shrink-0">
-          Buscar
-        </button>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <a href="/api/export" download
+            title="Exportar todas las notas en Markdown (.zip)"
+            class="px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-900 text-slate-200 border border-slate-800 hover:bg-slate-800 hover:text-sky-300 transition shrink-0">
+            Exportar
+          </a>
+          <button @click="panelMovil = panelMovil === 'buscar' ? null : 'buscar'"
+            :class="panelMovil === 'buscar' ? 'bg-sky-500 text-slate-950' : 'bg-slate-900 text-slate-200 border border-slate-800'"
+            class="px-3 py-1.5 rounded-xl text-xs font-medium transition shrink-0">
+            Buscar
+          </button>
+        </div>
       </header>
 
       <!-- PESTAÑAS SUPERIORES MÓVILES -->
@@ -177,6 +184,13 @@
               <span>Archivadas</span>
               <span class="text-xs px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">{{ resumen.archivadas }}</span>
             </button>
+
+            <a href="/api/export" download
+              title="Descargar todas las notas en Markdown (.zip)"
+              class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl border border-transparent text-slate-400 hover:text-sky-300 hover:bg-slate-900/60 hover:border-slate-800 text-sm font-medium transition">
+              <span>Exportar</span>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">.zip</span>
+            </a>
           </nav>
 
           <div class="p-3 rounded-xl bg-slate-900/70 border border-slate-800/80 space-y-2 text-xs text-slate-400">
