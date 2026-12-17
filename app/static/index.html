@@ -123,8 +123,8 @@
 
     <!-- BUSCADOR DESPLEGABLE EN MÓVIL -->
     <div v-if="panelMovil === 'buscar'" class="lg:hidden mb-3 rounded-2xl bg-slate-900 border border-slate-800 p-3">
-      <input v-model="busqueda" @input="buscarConRetraso" type="search"
-        placeholder="Buscar en notas (FTS5)..."
+      <input ref="inputBusqueda" v-model="busqueda" @input="buscarConRetraso" type="search"
+        placeholder="Buscar en notas (FTS5) (/ o Ctrl+K)"
         class="w-full bg-slate-950 border border-slate-800 focus:border-sky-500/60 focus:outline-none rounded-xl px-3.5 py-2 text-sm text-slate-100 placeholder-slate-500" />
     </div>
 
@@ -320,8 +320,17 @@
         </div>
 
         <!-- LISTADO DE NOTAS -->
-        <div v-if="notas.length === 0" class="rounded-2xl bg-slate-900/50 border border-slate-800/80 p-10 text-center text-slate-400 text-sm">
-          No hay notas que coincidan con el filtro actual.
+        <div v-if="notas.length === 0" class="rounded-2xl bg-slate-900/50 border border-slate-800/80 p-10 text-center text-slate-400 text-sm space-y-3">
+          <p v-if="filtroPapelera">La papelera está vacía.</p>
+          <p v-else-if="filtroArchivadas">No hay notas archivadas.</p>
+          <p v-else-if="filtroTag || filtroFecha || busqueda">No hay notas que coincidan con el filtro actual.</p>
+          <p v-else>Aún no tienes notas activas. Escribe la primera arriba.</p>
+          <div v-if="filtroTag || filtroFecha || busqueda || filtroArchivadas || filtroPapelera" class="pt-1">
+            <button @click="filtroTag = ''; filtroFecha = ''; busqueda = ''; cambiarVista('activas')"
+              class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-300 text-xs font-medium transition">
+              Volver a notas activas
+            </button>
+          </div>
         </div>
 
         <article v-for="nota in notas" :key="nota.id"
@@ -369,6 +378,7 @@
             </div>
             <textarea ref="textareaEdicion" v-model="textoEdicion" rows="8"
               @keydown.ctrl.enter.prevent="guardarEdicion(nota.id)"
+              @keydown.esc.prevent="editandoId = null"
               class="w-full bg-slate-950 border border-sky-500/50 rounded-xl p-3 text-sm text-slate-100 focus:outline-none font-mono"></textarea>
             <div class="flex justify-end gap-2 text-xs">
               <button @click="editandoId = null" class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700">Cancelar</button>
@@ -735,10 +745,40 @@
           this.mesVista += delta;
           if (this.mesVista < 0) { this.mesVista = 11; this.anioVista--; }
           if (this.mesVista > 11) { this.mesVista = 0; this.anioVista++; }
+        },
+        enfocarBuscador() {
+          const desk = this.$refs.inputBusqueda;
+          if (desk && desk.offsetParent !== null) {
+            desk.focus();
+            desk.select();
+            return;
+          }
+          this.panelMovil = "buscar";
+          this.$nextTick(() => {
+            const movInput = document.querySelector('input[type="search"]');
+            if (movInput) movInput.focus();
+          });
+        },
+        gestionarAtajoGlobal(e) {
+          const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : "";
+          const editandoCampo = tag === "input" || tag === "textarea" || tag === "select" || (e.target && e.target.isContentEditable);
+          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+            e.preventDefault();
+            this.enfocarBuscador();
+            return;
+          }
+          if (!editandoCampo && e.key === "/") {
+            e.preventDefault();
+            this.enfocarBuscador();
+          }
         }
       },
       mounted() {
         this.cargarTodo();
+        window.addEventListener("keydown", this.gestionarAtajoGlobal);
+      },
+      beforeUnmount() {
+        window.removeEventListener("keydown", this.gestionarAtajoGlobal);
       }
     }).mount("#app");
   </script>
